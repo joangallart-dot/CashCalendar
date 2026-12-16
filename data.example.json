@@ -1,0 +1,406 @@
+{
+ "version": 2,
+ "cuentas": [
+  {
+   "id": "c_banco",
+   "nombre": "Banco principal",
+   "saldoInicialCents": 85000,
+   "fechaCorte": "2026-11-01",
+   "activo": true
+  },
+  {
+   "id": "c_ahorro",
+   "nombre": "Ahorro",
+   "saldoInicialCents": 120000,
+   "fechaCorte": "2026-11-01",
+   "activo": true
+  },
+  {
+   "id": "c_bolsillo",
+   "nombre": "Bolsillo",
+   "saldoInicialCents": 6000,
+   "fechaCorte": "2026-11-01",
+   "activo": true
+  }
+ ],
+ "prestamos": [
+  {
+   "id": "p_coche",
+   "nombre": "Préstamo coche (ejemplo)",
+   "capitalPendienteCents": 240000,
+   "cuotaCents": 20000,
+   "diaPago": 5,
+   "primeraCuotaFecha": "2026-12-05",
+   "cuentaCargoId": "c_banco",
+   "pendienteConfigurar": false,
+   "activo": true,
+   "tinAnual": 6
+  }
+ ],
+ "movimientos": [
+  {
+   "id": "m_ej1",
+   "fecha": "2026-11-03",
+   "orden": 0,
+   "tipo": "ingreso",
+   "concepto": "Nómina",
+   "importeCents": 145000,
+   "cuentaId": "c_banco"
+  },
+  {
+   "id": "m_ej2",
+   "fecha": "2026-11-04",
+   "orden": 0,
+   "tipo": "gasto",
+   "concepto": "Supermercado",
+   "importeCents": 6240,
+   "cuentaId": "c_banco"
+  },
+  {
+   "id": "m_ej3",
+   "fecha": "2026-11-04",
+   "orden": 1,
+   "tipo": "gasto",
+   "concepto": "Bar",
+   "importeCents": 250,
+   "cuentaId": "c_bolsillo"
+  },
+  {
+   "id": "m_ej4",
+   "fecha": "2026-11-10",
+   "orden": 0,
+   "tipo": "traspaso",
+   "concepto": "Traspaso entre cuentas",
+   "importeCents": 20000,
+   "cuentaId": "c_banco",
+   "cuentaDestinoId": "c_ahorro"
+  },
+  {
+   "id": "m_ej5",
+   "fecha": "2026-11-15",
+   "orden": 0,
+   "tipo": "gasto",
+   "concepto": "Luz",
+   "importeCents": 4890,
+   "cuentaId": "c_banco"
+  },
+  {
+   "id": "m_ej6",
+   "fecha": "2026-11-20",
+   "orden": 0,
+   "tipo": "gasto",
+   "concepto": "Supermercado",
+   "importeCents": 5410,
+   "cuentaId": "c_banco"
+  },
+  {
+   "id": "m_ej7",
+   "fecha": "2026-12-01",
+   "orden": 0,
+   "tipo": "ingreso",
+   "concepto": "Nómina",
+   "importeCents": 145000,
+   "cuentaId": "c_banco"
+  },
+  {
+   "id": "m_ej8",
+   "fecha": "2026-12-02",
+   "orden": 0,
+   "tipo": "gasto",
+   "concepto": "Alquiler",
+   "importeCents": 55000,
+   "cuentaId": "c_banco"
+  },
+  {
+   "id": "m_ej9",
+   "fecha": "2026-12-03",
+   "orden": 0,
+   "tipo": "gasto",
+   "concepto": "Supermercado",
+   "importeCents": 7125,
+   "cuentaId": "c_banco"
+  },
+  {
+   "id": "m_ej10",
+   "fecha": "2026-12-03",
+   "orden": 1,
+   "tipo": "gasto",
+   "concepto": "Bar",
+   "importeCents": 320,
+   "cuentaId": "c_bolsillo"
+  },
+  {
+   "id": "m_ej11",
+   "fecha": "2026-12-08",
+   "orden": 0,
+   "tipo": "traspaso",
+   "concepto": "Traspaso entre cuentas",
+   "importeCents": 5000,
+   "cuentaId": "c_banco",
+   "cuentaDestinoId": "c_bolsillo"
+  },
+  {
+   "id": "m_ej12",
+   "fecha": "2026-12-12",
+   "orden": 0,
+   "tipo": "gasto",
+   "concepto": "Bar",
+   "importeCents": 240,
+   "cuentaId": "c_banco"
+  },
+  {
+   "id": "m_ej13",
+   "fecha": "2026-12-12",
+   "orden": 1,
+   "tipo": "gasto",
+   "concepto": "Farmacia",
+   "importeCents": 980,
+   "cuentaId": "c_bolsillo"
+  },
+  {
+   "id": "m_ej14",
+   "fecha": "2026-12-12",
+   "orden": 2,
+   "tipo": "gasto",
+   "concepto": "Panadería",
+   "importeCents": 310,
+   "cuentaId": "c_bolsillo"
+  },
+  {
+   "id": "m_ej15",
+   "fecha": "2026-12-12",
+   "orden": 3,
+   "tipo": "gasto",
+   "concepto": "Bar",
+   "importeCents": 180,
+   "cuentaId": "c_banco"
+  },
+  {
+   "id": "m_ej16",
+   "fecha": "2026-12-12",
+   "orden": 4,
+   "tipo": "gasto",
+   "concepto": "Gasolina",
+   "importeCents": 3500,
+   "cuentaId": "c_bolsillo"
+  },
+  {
+   "id": "m_ej17",
+   "fecha": "2026-12-12",
+   "orden": 5,
+   "tipo": "gasto",
+   "concepto": "Supermercado",
+   "importeCents": 2860,
+   "cuentaId": "c_bolsillo"
+  },
+  {
+   "id": "m_ej18",
+   "fecha": "2026-12-12",
+   "orden": 6,
+   "tipo": "gasto",
+   "concepto": "Librería",
+   "importeCents": 1250,
+   "cuentaId": "c_banco"
+  },
+  {
+   "id": "m_ej19",
+   "fecha": "2026-12-12",
+   "orden": 7,
+   "tipo": "gasto",
+   "concepto": "Bar",
+   "importeCents": 220,
+   "cuentaId": "c_bolsillo"
+  },
+  {
+   "id": "m_ej20",
+   "fecha": "2026-12-31",
+   "orden": 0,
+   "tipo": "ingreso",
+   "concepto": "Nómina",
+   "importeCents": 145000,
+   "cuentaId": "c_banco"
+  },
+  {
+   "id": "m_mxqo4l3t_ncmqa6x",
+   "fecha": "2026-12-05",
+   "orden": 0,
+   "tipo": "prestamo",
+   "concepto": "Cuota Préstamo coche (ejemplo)",
+   "importeCents": 20000,
+   "capitalCents": 18800,
+   "interesesCents": 1200,
+   "cuentaId": "c_banco",
+   "prestamoId": "p_coche",
+   "estado": "previsto",
+   "generada": true
+  },
+  {
+   "id": "m_mxqo4l3t_j2yknzd",
+   "fecha": "2027-01-05",
+   "orden": 0,
+   "tipo": "prestamo",
+   "concepto": "Cuota Préstamo coche (ejemplo)",
+   "importeCents": 20000,
+   "capitalCents": 18894,
+   "interesesCents": 1106,
+   "cuentaId": "c_banco",
+   "prestamoId": "p_coche",
+   "estado": "previsto",
+   "generada": true
+  },
+  {
+   "id": "m_mxqo4l3t_9pufno9",
+   "fecha": "2027-02-05",
+   "orden": 0,
+   "tipo": "prestamo",
+   "concepto": "Cuota Préstamo coche (ejemplo)",
+   "importeCents": 20000,
+   "capitalCents": 18988,
+   "interesesCents": 1012,
+   "cuentaId": "c_banco",
+   "prestamoId": "p_coche",
+   "estado": "previsto",
+   "generada": true
+  },
+  {
+   "id": "m_mxqo4l3t_pp8ij9y",
+   "fecha": "2027-03-05",
+   "orden": 0,
+   "tipo": "prestamo",
+   "concepto": "Cuota Préstamo coche (ejemplo)",
+   "importeCents": 20000,
+   "capitalCents": 19083,
+   "interesesCents": 917,
+   "cuentaId": "c_banco",
+   "prestamoId": "p_coche",
+   "estado": "previsto",
+   "generada": true
+  },
+  {
+   "id": "m_mxqo4l3t_grhdty6",
+   "fecha": "2027-04-05",
+   "orden": 0,
+   "tipo": "prestamo",
+   "concepto": "Cuota Préstamo coche (ejemplo)",
+   "importeCents": 20000,
+   "capitalCents": 19179,
+   "interesesCents": 821,
+   "cuentaId": "c_banco",
+   "prestamoId": "p_coche",
+   "estado": "previsto",
+   "generada": true
+  },
+  {
+   "id": "m_mxqo4l3t_5gw06fq",
+   "fecha": "2027-05-05",
+   "orden": 0,
+   "tipo": "prestamo",
+   "concepto": "Cuota Préstamo coche (ejemplo)",
+   "importeCents": 20000,
+   "capitalCents": 19275,
+   "interesesCents": 725,
+   "cuentaId": "c_banco",
+   "prestamoId": "p_coche",
+   "estado": "previsto",
+   "generada": true
+  },
+  {
+   "id": "m_mxqo4l3t_og034db",
+   "fecha": "2027-06-05",
+   "orden": 0,
+   "tipo": "prestamo",
+   "concepto": "Cuota Préstamo coche (ejemplo)",
+   "importeCents": 20000,
+   "capitalCents": 19371,
+   "interesesCents": 629,
+   "cuentaId": "c_banco",
+   "prestamoId": "p_coche",
+   "estado": "previsto",
+   "generada": true
+  },
+  {
+   "id": "m_mxqo4l3t_x3fmfey",
+   "fecha": "2027-07-05",
+   "orden": 0,
+   "tipo": "prestamo",
+   "concepto": "Cuota Préstamo coche (ejemplo)",
+   "importeCents": 20000,
+   "capitalCents": 19468,
+   "interesesCents": 532,
+   "cuentaId": "c_banco",
+   "prestamoId": "p_coche",
+   "estado": "previsto",
+   "generada": true
+  },
+  {
+   "id": "m_mxqo4l3t_va09u4d",
+   "fecha": "2027-08-05",
+   "orden": 0,
+   "tipo": "prestamo",
+   "concepto": "Cuota Préstamo coche (ejemplo)",
+   "importeCents": 20000,
+   "capitalCents": 19565,
+   "interesesCents": 435,
+   "cuentaId": "c_banco",
+   "prestamoId": "p_coche",
+   "estado": "previsto",
+   "generada": true
+  },
+  {
+   "id": "m_mxqo4l3t_3hcanfy",
+   "fecha": "2027-09-05",
+   "orden": 0,
+   "tipo": "prestamo",
+   "concepto": "Cuota Préstamo coche (ejemplo)",
+   "importeCents": 20000,
+   "capitalCents": 19663,
+   "interesesCents": 337,
+   "cuentaId": "c_banco",
+   "prestamoId": "p_coche",
+   "estado": "previsto",
+   "generada": true
+  },
+  {
+   "id": "m_mxqo4l3t_ute2unl",
+   "fecha": "2027-10-05",
+   "orden": 0,
+   "tipo": "prestamo",
+   "concepto": "Cuota Préstamo coche (ejemplo)",
+   "importeCents": 20000,
+   "capitalCents": 19761,
+   "interesesCents": 239,
+   "cuentaId": "c_banco",
+   "prestamoId": "p_coche",
+   "estado": "previsto",
+   "generada": true
+  },
+  {
+   "id": "m_mxqo4l3t_1orxsth",
+   "fecha": "2027-11-05",
+   "orden": 0,
+   "tipo": "prestamo",
+   "concepto": "Cuota Préstamo coche (ejemplo)",
+   "importeCents": 20000,
+   "capitalCents": 19860,
+   "interesesCents": 140,
+   "cuentaId": "c_banco",
+   "prestamoId": "p_coche",
+   "estado": "previsto",
+   "generada": true
+  },
+  {
+   "id": "m_mxqo4l3t_3h7is7l",
+   "fecha": "2027-12-05",
+   "orden": 0,
+   "tipo": "prestamo",
+   "concepto": "Cuota Préstamo coche (ejemplo)",
+   "importeCents": 8133,
+   "capitalCents": 8093,
+   "interesesCents": 40,
+   "cuentaId": "c_banco",
+   "prestamoId": "p_coche",
+   "estado": "previsto",
+   "generada": true
+  }
+ ]
+}

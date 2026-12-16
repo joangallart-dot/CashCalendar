@@ -1,0 +1,15 @@
+services:
+  cashcalendar:
+    build: .
+    container_name: cashcalendar
+    restart: unless-stopped
+    ports:
+      - "2098:80"
+    environment:
+      # Opcional: quita el comentario y pon una contraseña para pedirla al entrar.
+      # - CASHCALENDAR_PASSWORD=cambia-esta-contrasena
+    volumes:
+      # data.json y las copias de seguridad viven en la carpeta del NAS,
+      # fuera de la imagen: reconstruir el contenedor no pierde datos.
+      - ./data.json:/app/data.json
+      - ./backups:/app/backups
