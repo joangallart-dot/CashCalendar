@@ -279,6 +279,36 @@
   .error-vista h3 { margin-bottom: 8px; }
   .error-vista code { font-family: 'Courier New', monospace; font-weight: 800; }
   .vacio { color: var(--muted); text-align: center; padding: 24px 10px; font-weight: 600; }
+  .filtro-cuenta { display: flex; gap: 8px; justify-content: center; align-items: center;
+    margin: -6px 0 14px; font-size: 13px; font-weight: 700; color: var(--texto-suave); flex-wrap: wrap; }
+  .filtro-cuenta select { border-radius: 999px; padding: 6px 12px; border: 1.5px solid var(--input-borde);
+    background: var(--input-fondo); color: var(--texto); font-weight: 700; cursor: pointer; }
+  .panel { background: var(--tarjeta); border: 1px solid var(--borde); border-top: 5px solid var(--acento, #0d9488);
+    border-radius: 14px; padding: 16px; margin-bottom: 16px; box-shadow: var(--sombra); }
+  html[data-tema="color"] .panel { backdrop-filter: blur(3px) saturate(1.25); }
+  .panel.prestamos { --acento: #ea580c; } .panel.cuentas { --acento: #2563eb; }
+  .panel h3 { color: var(--acento); margin-bottom: 10px; font-size: 17px; }
+  .rejilla-resumen { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 10px; }
+  .caja-resumen { background: var(--tarjeta-suave); border: 1px solid var(--borde); border-radius: 11px; padding: 10px 12px; }
+  .caja-resumen .etiqueta { font-size: 11px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); font-weight: 800; }
+  .caja-resumen .valor { font-family: 'Courier New', monospace; font-weight: 800; font-size: 19px; margin-top: 2px; }
+  .selector-prestamo, .selector-cuenta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+  .selector-prestamo select, .selector-cuenta select { flex: 1; min-width: 200px; border-radius: 10px; padding: 9px;
+    border: 1.5px solid var(--input-borde); background: var(--input-fondo); color: var(--texto); font-weight: 700; font-size: 14px; }
+  .tarjetas-selector { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .tarjeta-selector { border: 1px solid var(--borde); border-left: 6px solid var(--color-item, var(--borde-fuerte));
+    background: var(--tarjeta-suave); border-radius: 11px; padding: 11px 12px; cursor: pointer; text-align: left; width: 100%; }
+  .tarjeta-selector:hover { filter: brightness(1.04); }
+  .tarjeta-selector.seleccionada { outline: 3px solid var(--color-item, #0d9488); outline-offset: 1px; }
+  .tarjeta-selector .nombre { font-weight: 800; font-size: 15px; }
+  .tarjeta-selector .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .ficha-rejilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px 16px; margin: 10px 0; }
+  .ficha-rejilla .dato .etiqueta { font-size: 11px; text-transform: uppercase; letter-spacing: .7px; color: var(--muted); font-weight: 800; }
+  .ficha-rejilla .dato .valor { font-weight: 700; font-size: 15px; overflow-wrap: break-word; }
+  .tabla-amort td .nominal { display: block; font-size: 10px; color: var(--muted); font-family: inherit; }
+  .campo-check { display: flex; gap: 9px; align-items: flex-start; }
+  .campo-check input { width: auto; margin-top: 3px; transform: scale(1.25); }
+  .cabecera-seccion { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
   @media (max-width: 900px) {
     .layout { grid-template-columns: 1fr; }
     main { order: 1; padding: 10px; }
@@ -329,7 +359,15 @@
       <button data-vista="mes" onclick="cambiarVista('mes')">Mes</button>
       <button data-vista="anio" onclick="cambiarVista('anio')">Año</button>
       <button data-vista="graficas" onclick="cambiarVista('graficas')">📈 Gráficas</button>
+      <button data-vista="prestamos" onclick="cambiarVista('prestamos')">💳 Préstamos</button>
+      <button data-vista="cuentas" onclick="cambiarVista('cuentas')">🏦 Cuentas</button>
       <button onclick="irAHoy()">📅 Hoy</button>
+    </div>
+    <div class="filtro-cuenta" id="filtroCuentaCaja">
+      <label for="filtroCuenta">Ver solo la cuenta:</label>
+      <select id="filtroCuenta" onchange="cambiarFiltroCuenta(this.value)">
+        <option value="">Todas las cuentas</option>
+      </select>
     </div>
     <div id="contenido"></div>
   </main>
@@ -396,16 +434,31 @@
     <hr><h2 id="prestamoTitulo" style="font-size:16px">Nuevo préstamo</h2>
     <input type="hidden" id="prestamoId">
     <div class="campo"><label>Nombre</label><input type="text" id="prestamoNombre"></div>
+    <div class="campo"><label>Capital inicial concedido (€, opcional)</label>
+      <input type="text" inputmode="decimal" id="prestamoCapitalInicial" placeholder="Ej: 6.000">
+      <div class="ayuda">Para ver cuánto llevas amortizado del total, como en el banco.</div></div>
     <div class="campo"><label>Capital pendiente a repartir en cuotas (€)</label>
       <input type="text" inputmode="decimal" id="prestamoCapital">
       <div class="ayuda">Lo que queda por pagar desde la primera cuota indicada abajo. La última cuota se ajusta sola.</div></div>
     <div class="campo"><label>Cuota mensual (€)</label><input type="text" inputmode="decimal" id="prestamoCuota"></div>
-    <div class="campo"><label>Fecha de la primera cuota</label><input type="date" id="prestamoPrimera">
-      <div class="ayuda">Las demás se generan cada mes ese mismo día (en meses cortos, el último día).</div></div>
+    <div class="campo"><label>Fecha de la primera cuota (vencimiento)</label><input type="date" id="prestamoPrimera">
+      <div class="ayuda">Periodicidad mensual: las demás se generan cada mes ese mismo día (en meses cortos, el último día).</div></div>
+    <div class="campo campo-check"><input type="checkbox" id="prestamoDiaHabil" checked>
+      <label for="prestamoDiaHabil" style="margin:0">Si la cuota cae en fin de semana, cobrarla el último día hábil anterior (viernes)
+      <span class="ayuda" style="display:block">En el calendario se verá el día de cargo; la tabla muestra también el vencimiento nominal. Puedes mover una cuota a mano y se respetará.</span></label></div>
     <div class="campo"><label>Cuenta de cargo</label><select id="prestamoCuenta"></select></div>
     <div class="campo"><label>TIN anual % (opcional)</label>
       <input type="text" inputmode="decimal" id="prestamoTin" placeholder="Ej: 5,5 — vacío o 0 = sin intereses">
       <div class="ayuda">Con TIN, cada cuota se reparte entre intereses y capital (amortización francesa) y la deuda baja solo por el capital. Sin TIN, toda la cuota amortiza capital.</div></div>
+    <div class="campo"><label>Tipo de interés</label>
+      <select id="prestamoTipoInteres">
+        <option value="">Sin especificar</option>
+        <option value="fijo">Fijo</option>
+        <option value="variable">Variable</option>
+      </select></div>
+    <div class="campo"><label>Referencia (opcional, solo para ti)</label>
+      <input type="text" id="prestamoReferencia" placeholder="Ej: el alias que uses para identificarlo">
+      <div class="ayuda">Queda solo en tu data.json; no hace falta poner el nº de contrato.</div></div>
     <div id="prestamoPrevia"></div>
     <div class="modal-acciones">
       <button onclick="cerrarModal('modalPrestamos')">Cerrar</button>
@@ -440,7 +493,9 @@ const FUNCIONES_CORE = ['hoyStr','formatoEur','parseFecha','eurosACents','fechaS
   'totalesPeriodo','totalesAnio','resumen','autoPagarCuotas','marcarCuota',
   'conceptosSugeridos','sugerenciaParaConcepto','uid','cuotasDePrestamo',
   'capitalCuotaCents','interesesCuotaCents','tablaAmortizacion',
-  'amortizacionPrestamo','regenerarCuotas','serieMensual','rangoSerie'];
+  'amortizacionPrestamo','regenerarCuotas','serieMensual','rangoSerie',
+  'resumenPrestamos','movimientosCuenta','totalesCuentaPeriodo',
+  'anteriorDiaHabil','fechaCargoCuota','efectoEnCuenta'];
 const FUNCIONES_QUE_FALTAN = FUNCIONES_CORE.filter(f => typeof C[f] !== 'function');
 function hoyLocalStr() {
   const d = new Date();
@@ -466,6 +521,9 @@ let editandoId = null;
 let arrastradoId = null;
 let copiaDeshacer = null;
 let rangoGraficas = 'anio'; // anio | 12meses | todo
+let filtroCuentaId = '';    // '' = todas las cuentas
+let prestamoSeleccionadoId = null;
+let cuentaSeleccionadaId = null;
 function aplicarTema(tema) {
   if (!['color', 'suave', 'oscuro'].includes(tema)) tema = 'color';
   document.documentElement.dataset.tema = tema;
@@ -560,7 +618,8 @@ function navegar(delta) {
   if (vista === 'dia') fechaRef = C.sumarDias(fechaRef, delta);
   else if (vista === 'semana') fechaRef = C.sumarDias(fechaRef, delta * 7);
   else if (vista === 'mes') fechaRef = C.sumarMeses(fechaRef, delta);
-  else fechaRef = C.sumarMeses(fechaRef, delta * 12); // año y gráficas
+  else if (vista === 'cuentas') fechaRef = C.sumarMeses(fechaRef, delta);
+  else fechaRef = C.sumarMeses(fechaRef, delta * 12); // año, gráficas y préstamos
   render();
 }
 function periodoVisible() {
@@ -571,6 +630,9 @@ function periodoVisible() {
     return [ini, C.sumarDias(ini, 6), 'Semana del ' + fechaLarga(ini)];
   }
   if (vista === 'anio') return [p.y + '-01-01', p.y + '-12-31', String(p.y)];
+  if (vista === 'prestamos') return [C.inicioMes(fechaRef), C.finMes(fechaRef), '💳 Préstamos'];
+  if (vista === 'cuentas') return [C.inicioMes(fechaRef), C.finMes(fechaRef),
+    '🏦 Cuentas · ' + MESES[p.m] + ' de ' + p.y];
   if (vista === 'graficas') {
     const [ini, fin] = C.rangoSerie(data, rangoGraficas, fechaRef, C.hoyStr());
     const etiqueta = rangoGraficas === 'anio' ? 'Gráficas · ' + p.y
@@ -601,9 +663,10 @@ function renderSidebar() {
     html += bloque('<span class="punto-color"></span>' + esc(c.nombre),
       r.saldosHoy[c.id] || 0, claseSigno(r.saldosHoy[c.id] || 0),
       'previsto ' + fechaLarga(finPrev) + ': ' + eur(r.saldosPrevistos[c.id] || 0),
-      null, colorCuenta(c.id));
+      'abrirVistaCuenta(\'' + c.id + '\')', colorCuenta(c.id));
   });
-  html += '</section><section class="tarjeta-lateral prestamos"><h3>💳 Préstamos</h3>';
+  html += '<button class="mini btn-cuentas" onclick="abrirCuentas()">＋ Añadir cuenta</button></section>'
+    + '<section class="tarjeta-lateral prestamos"><h3>💳 Préstamos</h3>';
   if (!data.prestamos.length) html += '<div class="vacio">Sin préstamos</div>';
   r.prestamos.forEach(({ prestamo: p, deudaCents, proximaCuota }) => {
     const sub = p.pendienteConfigurar
@@ -611,9 +674,9 @@ function renderSidebar() {
       : proximaCuota ? 'próxima: ' + fechaLarga(proximaCuota.fecha) + ' · ' + eur(proximaCuota.importeCents)
       : 'sin cuotas pendientes';
     html += bloque('<span class="punto-color"></span>' + esc(p.nombre), deudaCents, 'negative', esc(sub),
-      'abrirFichaPrestamo(\'' + p.id + '\')', colorPrestamo(p.id));
+      'abrirVistaPrestamo(\'' + p.id + '\')', colorPrestamo(p.id));
   });
-  html += '</section>';
+  html += '<button class="mini btn-prestamos" onclick="abrirPrestamos()">＋ Añadir préstamo</button></section>';
   const pendientes = data.prestamos.filter(p => p.pendienteConfigurar).length;
   if (pendientes) html += '<div class="aviso">Hay ' + pendientes + ' préstamo(s) migrado(s) sin calendario de cuotas. '
     + 'Abre <b>Préstamos</b> y confirma la cuenta de cargo y la fecha de la próxima cuota para generarlas.</div>';
@@ -630,11 +693,35 @@ function renderSidebar() {
   function bloque(etiqueta, cents, clase, sub, onclick, color) {
     return '<div class="bloque-fila' + (onclick ? ' clicable' : '') + (color ? ' con-color' : '') + '"'
       + (color ? ' style="--color-item:' + color + '"' : '')
-      + (onclick ? ' onclick="' + onclick + '" title="Ver ficha del préstamo"' : '') + '>'
+      + (onclick ? ' onclick="' + onclick + '" title="Ver detalle"' : '') + '>'
       + '<div class="linea"><span class="etiqueta">' + etiqueta + '</span>'
       + '<span class="valor ' + clase + '">' + eur(cents) + '</span></div>'
       + (sub ? '<div class="detalle-sub">' + sub + '</div>' : '') + '</div>';
   }
+}
+
+// ---------- filtro por cuenta ----------
+function cambiarFiltroCuenta(id) { filtroCuentaId = id || ''; render(); }
+function movsDiaFiltrados(fecha) {
+  const movs = C.movimientosDeDia(data, fecha);
+  if (!filtroCuentaId) return movs;
+  return movs.filter(m => m.cuentaId === filtroCuentaId || m.cuentaDestinoId === filtroCuentaId);
+}
+function totalDiaFiltrado(fecha) {
+  if (!filtroCuentaId) return C.totalDiaCents(data, fecha);
+  return movsDiaFiltrados(fecha).reduce((suma, m) =>
+    suma + C.efectoEnCuenta(m, filtroCuentaId, { incluirPrevistos: true }), 0);
+}
+function actualizarFiltroCuenta() {
+  const sel = $('filtroCuenta');
+  if (!sel) return;
+  const actual = filtroCuentaId;
+  sel.innerHTML = '<option value="">Todas las cuentas</option>' + data.cuentas.map(c =>
+    '<option value="' + c.id + '">' + esc(c.nombre) + '</option>').join('');
+  sel.value = data.cuentas.some(c => c.id === actual) ? actual : '';
+  filtroCuentaId = sel.value;
+  $('filtroCuentaCaja').style.display =
+    ['dia', 'semana', 'mes', 'anio'].includes(vista) ? 'flex' : 'none';
 }
 
 // ---------- chips y celdas ----------
@@ -646,13 +733,14 @@ function signoMov(m) {
 function chipHtml(m) {
   const prevista = m.tipo === 'prestamo' && m.estado === 'previsto';
   return '<div class="chip chip-' + m.tipo + (prevista ? ' prevista' : '') + '" draggable="true"'
-    + ' data-id="' + m.id + '" title="' + esc(m.concepto) + (prevista ? ' (prevista)' : '') + '">'
+    + ' data-id="' + m.id + '" title="' + esc(m.concepto) + (prevista ? ' (prevista)' : '')
+    + (m.fechaNominal && m.fechaNominal !== m.fecha ? ' · vencimiento ' + m.fechaNominal : '') + '">'
     + '<span>' + esc(m.concepto) + '</span>'
     + '<span class="importe">' + signoMov(m) + eur(m.importeCents) + '</span></div>';
 }
 function celdaDia(fecha, otroMes, maxChips) {
-  const movs = C.movimientosDeDia(data, fecha);
-  const total = C.totalDiaCents(data, fecha);
+  const movs = movsDiaFiltrados(fecha);
+  const total = totalDiaFiltrado(fecha);
   const visibles = maxChips ? movs.slice(0, maxChips) : movs;
   const resto = movs.length - visibles.length;
   const div = document.createElement('div');
@@ -703,12 +791,13 @@ function soltarEnDia(fecha, indice) {
 
 // ---------- vistas ----------
 const TITULOS_VISTA = { dia: 'Día', semana: 'Semana', mes: 'Mes', anio: 'Año',
-  graficas: 'Gráficas' };
+  graficas: 'Gráficas', prestamos: 'Préstamos', cuentas: 'Cuentas' };
 function render() {
   document.querySelectorAll('#vistas button[data-vista]').forEach(b =>
     b.classList.toggle('activo', b.dataset.vista === vista));
   const cont = $('contenido');
   try {
+    actualizarFiltroCuenta();
     $('titulo').textContent = periodoVisible()[2];
     renderSidebar();
     cont.innerHTML = '';
@@ -716,6 +805,8 @@ function render() {
     else if (vista === 'semana') cont.appendChild(vistaSemana());
     else if (vista === 'dia') cont.appendChild(vistaDia());
     else if (vista === 'graficas') cont.appendChild(vistaGraficas());
+    else if (vista === 'prestamos') cont.appendChild(vistaPrestamos());
+    else if (vista === 'cuentas') cont.appendChild(vistaCuentas());
     else cont.appendChild(vistaAnio());
   } catch (e) {
     // Nunca dejar el botón activo con el contenido de otra vista: se muestra
@@ -771,8 +862,8 @@ function vistaSemana() {
 function vistaDia() {
   const cont = document.createElement('div');
   cont.className = 'lista-dia';
-  const movs = C.movimientosDeDia(data, fechaRef);
-  const total = C.totalDiaCents(data, fechaRef);
+  const movs = movsDiaFiltrados(fechaRef);
+  const total = totalDiaFiltrado(fechaRef);
   cont.innerHTML = '<div class="fila" style="margin-bottom:10px"><span class="etiqueta">'
     + movs.length + ' movimiento(s)</span><span class="valor ' + claseSigno(total) + '">'
     + 'Total del día: ' + eur(total) + '</span></div>';
@@ -829,7 +920,14 @@ function vistaAnio() {
   const grid = document.createElement('div');
   grid.className = 'anio';
   const hoyP = C.parseFecha(C.hoyStr());
-  C.totalesAnio(data, anio).forEach((tot, m) => {
+  C.totalesAnio(data, anio).forEach((totGlobal, m) => {
+    const tot = filtroCuentaId
+      ? (() => { const t = C.totalesCuentaPeriodo(data, filtroCuentaId,
+            C.fechaStr(anio, m, 1), C.finMes(C.fechaStr(anio, m, 1)));
+          return { ingresosCents: t.ingresosCents + t.traspasosEntradaCents,
+            gastosCents: t.gastosCents + t.traspasosSalidaCents,
+            cuotasCents: t.cuotasCents, balanceCents: t.balanceCents }; })()
+      : totGlobal;
     const tarjeta = document.createElement('div');
     tarjeta.className = 'tarjeta-mes '
       + (tot.balanceCents > 0 ? 'positivo' : tot.balanceCents < 0 ? 'negativo' : 'cero')
@@ -1024,14 +1122,18 @@ function vistaGraficas() {
 function tablaAmortHtml(filas, conEstado) {
   if (!filas.length) return '';
   return '<div class="tabla-amort"><table><thead><tr>'
-    + '<th>Nº</th><th>Fecha</th><th>Cuota</th><th>Capital</th><th>Intereses</th><th>Pendiente</th>'
+    + '<th>Nº</th><th>Fecha de cargo</th><th>Intereses</th><th>Capital</th><th>Total cuota</th><th>Pendiente</th>'
     + (conEstado ? '<th>Estado</th>' : '') + '</tr></thead><tbody>'
-    + filas.map(f => '<tr class="' + (conEstado ? (f.estado === 'pagado' ? 'pagada' : 'prevista') : '') + '">'
-      + '<td>' + f.numero + '</td><td class="fecha">' + fechaLarga(f.fecha) + '</td>'
-      + '<td>' + eur(f.cuotaCents) + '</td><td>' + eur(f.capitalCents) + '</td>'
-      + '<td>' + eur(f.interesesCents) + '</td><td>' + eur(f.pendienteTrasCents) + '</td>'
+    + filas.map(f => {
+      const nominal = f.fechaNominal && f.fechaNominal !== f.fecha
+        ? '<span class="nominal">vencimiento ' + fechaLarga(f.fechaNominal) + '</span>' : '';
+      return '<tr class="' + (conEstado ? (f.estado === 'pagado' ? 'pagada' : 'prevista') : '') + '">'
+      + '<td>' + f.numero + '</td><td class="fecha">' + fechaLarga(f.fecha) + nominal + '</td>'
+      + '<td>' + eur(f.interesesCents) + '</td><td>' + eur(f.capitalCents) + '</td>'
+      + '<td>' + eur(f.cuotaCents) + '</td><td>' + eur(f.pendienteTrasCents) + '</td>'
       + (conEstado ? '<td>' + (f.historica ? 'histórica' : f.estado === 'pagado' ? 'pagada' : 'prevista') + '</td>' : '')
-      + '</tr>').join('')
+      + '</tr>';
+    }).join('')
     + '</tbody></table></div>';
 }
 function parseTin(txt) {
@@ -1059,7 +1161,8 @@ function actualizarPreviaPrestamo() {
   }
   const tabla = C.tablaAmortizacion(
     { nombre: $('prestamoNombre').value || 'Préstamo', cuotaCents: cuota,
-      diaPago: C.parseFecha(primera).d, tinAnual: tin },
+      diaPago: C.parseFecha(primera).d, tinAnual: tin,
+      diaHabil: $('prestamoDiaHabil').checked },
     capital, primera);
   if (!tabla.ok && tabla.error === 'cuota_insuficiente') {
     caja.innerHTML = '<div class="error-amort">⚠ Con ese TIN, los intereses del primer mes ya son '
@@ -1075,7 +1178,7 @@ function actualizarPreviaPrestamo() {
   const etiquetas = [primera.slice(0, 7)].concat(tabla.cuotas.map(f => f.fecha.slice(0, 7)));
   caja.innerHTML = '<h3 class="titulo-amort">Amortización prevista</h3>'
     + '<div class="resumen-amort"><span><b>' + tabla.cuotas.length + '</b> cuotas</span>'
-    + '<span>Fin: <b>' + fechaLarga(tabla.fechaFin) + '</b></span>'
+    + '<span>Vencimiento final: <b>' + fechaLarga(tabla.fechaFinNominal) + '</b></span>'
     + '<span>Total a pagar: <b>' + eur(tabla.totalCuotasCents) + '</b></span>'
     + (tin ? '<span>Intereses: <b>' + eur(tabla.totalInteresesCents) + '</b></span>'
            : '<span>Sin intereses</span>')
@@ -1084,44 +1187,215 @@ function actualizarPreviaPrestamo() {
         etiquetas, null, 180)
     + tablaAmortHtml(tabla.cuotas, false);
 }
-function abrirFichaPrestamo(id) {
-  const p = data.prestamos.find(x => x.id === id);
-  if (!p) return;
+function datoFicha(etiqueta, valor) {
+  return '<div class="dato"><div class="etiqueta">' + etiqueta + '</div>'
+    + '<div class="valor">' + valor + '</div></div>';
+}
+function fichaPrestamoHtml(p) {
   const ficha = C.amortizacionPrestamo(data, p, C.hoyStr());
-  $('fichaTitulo').textContent = p.nombre;
   const pct = Math.round(ficha.progreso * 100);
   const filas = ficha.filas.filter(f => !f.historica);
   const puntos = [ficha.capitalInicialCents].concat(filas.map(f => f.pendienteTrasCents));
   const etiquetas = filas.length
     ? [filas[0].fecha.slice(0, 7)].concat(filas.map(f => f.fecha.slice(0, 7))) : [];
   const primeraPrevista = filas.findIndex(f => f.estado === 'previsto');
-  $('fichaContenido').innerHTML =
-    (p.pendienteConfigurar
+  const prox = ficha.proximaCuota;
+  const proxTxt = prox ? fechaLarga(prox.fecha)
+    + (prox.fechaNominal && prox.fechaNominal !== prox.fecha
+        ? ' <span class="ayuda">(vencimiento ' + fechaLarga(prox.fechaNominal) + ')</span>' : '')
+    + ' · ' + eur(prox.importeCents) : '—';
+  const tinTxt = p.tinAnual
+    ? String(p.tinAnual).replace('.', ',') + ' %'
+      + (p.tipoInteres ? ' ' + p.tipoInteres : '') : 'Sin TIN';
+  return (p.pendienteConfigurar
       ? '<div class="aviso">⚠ Préstamo migrado sin calendario de cuotas: edítalo y confirma '
         + 'la cuenta de cargo y la fecha de la próxima cuota para generarlo.</div>' : '')
-    + '<div class="resumen-amort">'
-    + '<span>Pendiente: <b>' + eur(ficha.deudaHoyCents) + '</b></span>'
-    + '<span>Cuota: <b>' + (p.cuotaCents ? eur(p.cuotaCents) : '—') + '</b></span>'
-    + (p.tinAnual ? '<span>TIN: <b>' + String(p.tinAnual).replace('.', ',') + ' %</b></span>' : '<span>Sin TIN</span>')
-    + '<span>Próxima: <b>' + (ficha.proximaCuota ? fechaLarga(ficha.proximaCuota.fecha) : '—') + '</b></span>'
-    + '<span>Fin: <b>' + (ficha.fechaFin ? fechaLarga(ficha.fechaFin) : '—') + '</b></span>'
-    + '<span>Pagadas: <b>' + ficha.numPagadas + ' de ' + ficha.numCuotas + '</b></span>'
-    + (ficha.totalInteresesCents ? '<span>Intereses totales: <b>' + eur(ficha.totalInteresesCents) + '</b></span>' : '')
+    + '<div class="ficha-rejilla">'
+    + datoFicha('Préstamo', esc(p.nombre))
+    + datoFicha('Cuenta de cargo', esc(nombreCuenta(p.cuentaCargoId)))
+    + datoFicha('Capital inicial', p.capitalInicialCents != null ? eur(p.capitalInicialCents) : '—')
+    + datoFicha('Capital pendiente', eur(ficha.deudaHoyCents))
+    + datoFicha('Cuota mensual', p.cuotaCents ? eur(p.cuotaCents) : '—')
+    + datoFicha('Cuotas pendientes', ficha.numPendientes
+        + ' <span class="ayuda">(pagadas ' + ficha.numPagadas + ' de ' + ficha.numCuotas + ')</span>')
+    + datoFicha('Próxima cuota', proxTxt)
+    + datoFicha('Vencimiento final', ficha.fechaFinNominal ? fechaLarga(ficha.fechaFinNominal) : '—')
+    + datoFicha('Periodicidad', 'Mensual')
+    + datoFicha('Interés (TIN)', tinTxt)
+    + (p.referencia ? datoFicha('Referencia', esc(p.referencia)) : '')
+    + datoFicha('Día hábil', p.diaHabil
+        ? 'Sí: si cae en fin de semana se cobra el viernes anterior'
+        : 'No: se cobra el día del vencimiento')
+    + (ficha.totalInteresesCents
+        ? datoFicha('Intereses (cuotas en calendario)', eur(ficha.totalInteresesCents)) : '')
     + '</div>'
     + '<div class="progreso"><div style="width:' + pct + '%"></div></div>'
-    + '<div class="ayuda">Amortizado el ' + pct + ' % del capital ('
+    + '<div class="ayuda">Amortizado el ' + pct + ' % del capital inicial ('
     + eur(ficha.pagadoCapitalCents) + ' de ' + eur(ficha.capitalInicialCents) + ')</div>'
     + (filas.length
-        ? svgLineas([{ nombre: 'Capital pendiente', color: colorPrestamo(id), gruesa: true, valores: puntos }],
+        ? svgLineas([{ nombre: 'Capital pendiente', color: colorPrestamo(p.id), gruesa: true, valores: puntos }],
             etiquetas, primeraPrevista > 0 ? primeraPrevista : null, 200)
+          + '<h3 class="titulo-amort">Pagos hechos y previstos</h3>'
           + tablaAmortHtml(ficha.filas, true)
         : '<div class="vacio">Todavía no hay cuotas en el calendario.</div>');
+}
+function abrirFichaPrestamo(id) {
+  const p = data.prestamos.find(x => x.id === id);
+  if (!p) return;
+  $('fichaTitulo').textContent = p.nombre;
+  $('fichaContenido').innerHTML = fichaPrestamoHtml(p);
   $('fichaEditar').onclick = () => {
     cerrarModal('modalFicha');
     abrirPrestamos();
     editarPrestamo(id);
   };
   $('modalFicha').classList.add('active');
+}
+function abrirVistaPrestamo(id) {
+  prestamoSeleccionadoId = id;
+  vista = 'prestamos';
+  render();
+}
+function seleccionarPrestamo(id) { prestamoSeleccionadoId = id; render(); }
+function vistaPrestamos() {
+  const cont = document.createElement('div');
+  if (!data.prestamos.length) {
+    cont.innerHTML = '<div class="panel prestamos"><h3>💳 Préstamos</h3>'
+      + '<div class="vacio">Todavía no hay préstamos.</div>'
+      + '<button class="primary" onclick="abrirPrestamos()">＋ Añadir préstamo</button></div>';
+    return cont;
+  }
+  if (!data.prestamos.some(p => p.id === prestamoSeleccionadoId)) {
+    prestamoSeleccionadoId = data.prestamos[0].id;
+  }
+  const resumen = C.resumenPrestamos(data, C.hoyStr());
+  const pct = Math.round(resumen.progreso * 100);
+  let html = '<div class="panel prestamos"><div class="cabecera-seccion">'
+    + '<h3>💳 Todos los préstamos</h3>'
+    + '<button class="primary" onclick="abrirPrestamos()">＋ Añadir préstamo</button></div>'
+    + '<div class="rejilla-resumen">'
+    + '<div class="caja-resumen"><div class="etiqueta">Total concedido</div><div class="valor">'
+    + eur(resumen.concedidoCents) + '</div></div>'
+    + '<div class="caja-resumen"><div class="etiqueta">Total amortizado</div><div class="valor positive">'
+    + eur(resumen.amortizadoCents) + '</div></div>'
+    + '<div class="caja-resumen"><div class="etiqueta">Total pendiente</div><div class="valor negative">'
+    + eur(resumen.pendienteCents) + '</div></div></div>'
+    + '<div class="progreso"><div style="width:' + pct + '%"></div></div>'
+    + '<div class="ayuda">Amortizado el ' + pct + ' % entre todos los préstamos</div></div>';
+  html += '<div class="panel prestamos"><h3>Escoge un préstamo</h3>'
+    + '<div class="selector-prestamo"><select onchange="seleccionarPrestamo(this.value)" aria-label="Seleccionar préstamo">'
+    + data.prestamos.map(p => '<option value="' + p.id + '"'
+        + (p.id === prestamoSeleccionadoId ? ' selected' : '') + '>' + esc(p.nombre) + '</option>').join('')
+    + '</select><button onclick="abrirPrestamos();editarPrestamo(prestamoSeleccionadoId)">Editar</button></div>'
+    + '<div class="tarjetas-selector">'
+    + resumen.detalle.map(({ prestamo: p, ficha }) =>
+        '<button class="tarjeta-selector' + (p.id === prestamoSeleccionadoId ? ' seleccionada' : '')
+        + '" style="--color-item:' + colorPrestamo(p.id) + '" onclick="seleccionarPrestamo(\'' + p.id + '\')">'
+        + '<span class="nombre"><span class="punto-color"></span>' + esc(p.nombre) + '</span>'
+        + '<span class="sub" style="display:block">Pendiente ' + eur(ficha.deudaHoyCents)
+        + ' · cuota ' + (p.cuotaCents ? eur(p.cuotaCents) : '—')
+        + (ficha.proximaCuota ? ' · próxima ' + fechaLarga(ficha.proximaCuota.fecha) : '') + '</span>'
+        + '<span class="progreso" style="display:block"><span style="display:block;width:'
+        + Math.round(ficha.progreso * 100) + '%"></span></span></button>').join('')
+    + '</div>';
+  const p = data.prestamos.find(x => x.id === prestamoSeleccionadoId);
+  html += fichaPrestamoHtml(p) + '</div>';
+  cont.innerHTML = html;
+  return cont;
+}
+function abrirVistaCuenta(id) {
+  cuentaSeleccionadaId = id;
+  vista = 'cuentas';
+  render();
+}
+function seleccionarCuenta(id) { cuentaSeleccionadaId = id; render(); }
+function filaMovimientoCuenta(m) {
+  const prevista = m.tipo === 'prestamo' && m.estado === 'previsto';
+  const detalle = fechaLarga(m.fecha) + ' · ' + (m.tipo === 'traspaso'
+    ? nombreCuenta(m.cuentaId) + ' → ' + nombreCuenta(m.cuentaDestinoId)
+    : m.tipo === 'prestamo'
+      ? nombrePrestamo(m.prestamoId) + ' · ' + (prevista ? 'prevista' : 'pagada')
+        + (m.fechaNominal && m.fechaNominal !== m.fecha
+            ? ' · vencimiento ' + fechaLarga(m.fechaNominal) : '')
+      : nombreCuenta(m.cuentaId));
+  const fila = document.createElement('div');
+  fila.className = 'mov-fila ' + m.tipo + (prevista ? ' prevista' : '');
+  fila.innerHTML = '<div class="info"><div class="concepto">' + esc(m.concepto) + '</div>'
+    + '<div class="detalle">' + esc(detalle) + '</div></div>'
+    + '<span class="importe ' + (m.tipo === 'ingreso' ? 'positive' : m.tipo === 'traspaso' ? 'neutral' : 'negative') + '">'
+    + signoMov(m) + eur(m.importeCents) + '</span>'
+    + (m.tipo === 'prestamo'
+        ? '<button class="mini">' + (prevista ? 'Marcar pagada' : 'Marcar prevista') + '</button>' : '');
+  fila.querySelector('.info').onclick = () => abrirMovimiento(m.fecha, m.id);
+  const btn = fila.querySelector('button');
+  if (btn) btn.onclick = () => {
+    C.marcarCuota(data, m.id, prevista ? 'pagado' : 'previsto');
+    guardar(false); render();
+  };
+  return fila;
+}
+function vistaCuentas() {
+  const cont = document.createElement('div');
+  if (!data.cuentas.length) {
+    cont.innerHTML = '<div class="panel cuentas"><h3>🏦 Cuentas</h3>'
+      + '<div class="vacio">Todavía no hay cuentas.</div>'
+      + '<button class="primary" onclick="abrirCuentas()">＋ Añadir cuenta</button></div>';
+    return cont;
+  }
+  if (!data.cuentas.some(c => c.id === cuentaSeleccionadaId)) {
+    cuentaSeleccionadaId = data.cuentas[0].id;
+  }
+  const hoy = C.hoyStr();
+  const finMesVisible = C.finMes(fechaRef);
+  const r = C.resumen(data, hoy, finMesVisible);
+  let html = '<div class="panel cuentas"><div class="cabecera-seccion">'
+    + '<h3>🏦 Mis cuentas</h3>'
+    + '<button class="primary" onclick="abrirCuentas()">＋ Añadir cuenta</button></div>'
+    + '<div class="selector-cuenta"><select onchange="seleccionarCuenta(this.value)" aria-label="Seleccionar cuenta">'
+    + data.cuentas.map(c => '<option value="' + c.id + '"'
+        + (c.id === cuentaSeleccionadaId ? ' selected' : '') + '>' + esc(c.nombre) + '</option>').join('')
+    + '</select><button onclick="abrirCuentas();editarCuenta(cuentaSeleccionadaId)">Editar</button></div>'
+    + '<div class="tarjetas-selector">'
+    + data.cuentas.map(c =>
+        '<button class="tarjeta-selector' + (c.id === cuentaSeleccionadaId ? ' seleccionada' : '')
+        + '" style="--color-item:' + colorCuenta(c.id) + '" onclick="seleccionarCuenta(\'' + c.id + '\')">'
+        + '<span class="nombre"><span class="punto-color"></span>' + esc(c.nombre) + '</span>'
+        + '<span class="sub" style="display:block">Saldo hoy ' + eur(r.saldosHoy[c.id] || 0)
+        + ' · previsto ' + eur(r.saldosPrevistos[c.id] || 0) + '</span></button>').join('')
+    + '</div>';
+  const cuenta = data.cuentas.find(c => c.id === cuentaSeleccionadaId);
+  const desde = C.inicioMes(fechaRef), hasta = finMesVisible;
+  const tot = C.totalesCuentaPeriodo(data, cuenta.id, desde, hasta);
+  const p = C.parseFecha(fechaRef);
+  html += '<h3>' + esc(cuenta.nombre) + ' · ' + MESES[p.m] + ' de ' + p.y + '</h3>'
+    + '<div class="rejilla-resumen">'
+    + '<div class="caja-resumen"><div class="etiqueta">Saldo hoy</div><div class="valor '
+    + claseSigno(r.saldosHoy[cuenta.id] || 0) + '">' + eur(r.saldosHoy[cuenta.id] || 0) + '</div></div>'
+    + '<div class="caja-resumen"><div class="etiqueta">Previsto fin de mes</div><div class="valor '
+    + claseSigno(r.saldosPrevistos[cuenta.id] || 0) + '">' + eur(r.saldosPrevistos[cuenta.id] || 0) + '</div></div>'
+    + '<div class="caja-resumen"><div class="etiqueta">Ingresos del mes</div><div class="valor positive">'
+    + eur(tot.ingresosCents) + '</div></div>'
+    + '<div class="caja-resumen"><div class="etiqueta">Gastos del mes</div><div class="valor negative">'
+    + eur(tot.gastosCents) + '</div></div>'
+    + '<div class="caja-resumen"><div class="etiqueta">Cuotas préstamo</div><div class="valor negative">'
+    + eur(tot.cuotasCents) + '</div></div>'
+    + '<div class="caja-resumen"><div class="etiqueta">Traspasos entran / salen</div><div class="valor">'
+    + eur(tot.traspasosEntradaCents) + ' / ' + eur(tot.traspasosSalidaCents) + '</div></div>'
+    + '<div class="caja-resumen"><div class="etiqueta">Balance del mes</div><div class="valor '
+    + claseSigno(tot.balanceCents) + '">' + eur(tot.balanceCents) + '</div></div></div>'
+    + '<div class="ayuda">Movimientos de esta cuenta en el mes visible. Pulsa uno para editarlo o moverlo de día; '
+    + 'usa ◀ Anterior / Siguiente ▶ para cambiar de mes.</div><div id="movsCuenta"></div></div>';
+  cont.innerHTML = html;
+  const caja = cont.querySelector('#movsCuenta');
+  const movs = C.movimientosCuenta(data, cuenta.id, desde, hasta);
+  if (!movs.length) caja.innerHTML = '<div class="vacio">Sin movimientos este mes en esta cuenta.</div>';
+  movs.forEach(m => caja.appendChild(filaMovimientoCuenta(m)));
+  const nuevo = document.createElement('button');
+  nuevo.className = 'primary';
+  nuevo.textContent = '＋ Añadir movimiento';
+  nuevo.onclick = () => abrirMovimiento(fechaRef);
+  caja.appendChild(nuevo);
+  return cont;
 }
 
 // ---------- editor de movimiento ----------
@@ -1216,6 +1490,7 @@ function guardarMovimiento() {
     if (nuevo.tipo === 'prestamo') {
       nuevo.editada = true;
       nuevo.manualPrevista = nuevo.estado === 'previsto';
+      nuevo.fechaNominal = nuevo.fecha;
     }
     nuevo.orden = C.movimientosDeDia(data, fecha).length;
     data.movimientos.push(nuevo);
@@ -1299,9 +1574,13 @@ function abrirPrestamos() {
   }).join('') || '<div class="vacio">Sin préstamos</div>';
   rellenarSelectCuentas($('prestamoCuenta'));
   $('prestamoId').value = ''; $('prestamoNombre').value = '';
+  $('prestamoCapitalInicial').value = '';
   $('prestamoCapital').value = ''; $('prestamoCuota').value = '';
   $('prestamoPrimera').value = '';
+  $('prestamoDiaHabil').checked = true;
   $('prestamoTin').value = '';
+  $('prestamoTipoInteres').value = '';
+  $('prestamoReferencia').value = '';
   $('prestamoTitulo').textContent = 'Nuevo préstamo';
   actualizarPreviaPrestamo();
   $('modalPrestamos').classList.add('active');
@@ -1309,10 +1588,15 @@ function abrirPrestamos() {
 function editarPrestamo(id) {
   const p = data.prestamos.find(x => x.id === id);
   $('prestamoId').value = p.id; $('prestamoNombre').value = p.nombre;
+  $('prestamoCapitalInicial').value = p.capitalInicialCents != null
+    ? (p.capitalInicialCents / 100).toFixed(2).replace('.', ',') : '';
   $('prestamoCapital').value = (p.capitalPendienteCents / 100).toFixed(2).replace('.', ',');
   $('prestamoCuota').value = p.cuotaCents ? (p.cuotaCents / 100).toFixed(2).replace('.', ',') : '';
   $('prestamoPrimera').value = p.primeraCuotaFecha || '';
+  $('prestamoDiaHabil').checked = p.diaHabil !== false;
   $('prestamoTin').value = p.tinAnual != null ? String(p.tinAnual).replace('.', ',') : '';
+  $('prestamoTipoInteres').value = p.tipoInteres || '';
+  $('prestamoReferencia').value = p.referencia || '';
   rellenarSelectCuentas($('prestamoCuenta'), p.cuentaCargoId);
   actualizarPreviaPrestamo();
   $('prestamoTitulo').textContent = p.pendienteConfigurar
@@ -1330,8 +1614,14 @@ function guardarPrestamo() {
   if (isNaN(tin) || tin < 0 || tin >= 100) {
     toast('El TIN debe ser un porcentaje entre 0 y 100, o vacío', true); return;
   }
+  const capitalInicialTxt = $('prestamoCapitalInicial').value.trim();
+  const capitalInicial = capitalInicialTxt ? parseEuros(capitalInicialTxt) : null;
+  if (capitalInicial != null && !(capitalInicial > 0)) {
+    toast('El capital inicial debe ser mayor que cero, o déjalo vacío', true); return;
+  }
   const tabla = C.tablaAmortizacion(
-    { nombre, cuotaCents: cuota, diaPago: C.parseFecha(primera).d, tinAnual: tin },
+    { nombre, cuotaCents: cuota, diaPago: C.parseFecha(primera).d, tinAnual: tin,
+      diaHabil: $('prestamoDiaHabil').checked },
     capital, primera);
   if (!tabla.ok) {
     actualizarPreviaPrestamo();
@@ -1342,8 +1632,12 @@ function guardarPrestamo() {
   }
   const datos = {
     nombre, capitalPendienteCents: capital, cuotaCents: cuota,
+    capitalInicialCents: capitalInicial,
     diaPago: C.parseFecha(primera).d, primeraCuotaFecha: primera,
-    cuentaCargoId: $('prestamoCuenta').value, tinAnual: tin || null, activo: true
+    cuentaCargoId: $('prestamoCuenta').value, tinAnual: tin || null,
+    tipoInteres: $('prestamoTipoInteres').value || null,
+    referencia: $('prestamoReferencia').value.trim() || null,
+    diaHabil: $('prestamoDiaHabil').checked, activo: true
   };
   const id = $('prestamoId').value;
   let prestamo;
@@ -1352,6 +1646,7 @@ function guardarPrestamo() {
   const creadas = C.regenerarCuotas(data, prestamo.id);
   if (creadas < 0) { toast('La cuota no cubre los intereses: no se ha generado nada', true); return; }
   C.autoPagarCuotas(data, C.hoyStr());
+  prestamoSeleccionadoId = prestamo.id;
   guardar(); abrirPrestamos(); render();
   toast('Préstamo guardado: ' + creadas + ' cuota(s) en el calendario');
 }
@@ -1374,6 +1669,7 @@ document.addEventListener('keydown', e => {
 
 ['prestamoNombre', 'prestamoCapital', 'prestamoCuota', 'prestamoPrimera', 'prestamoTin']
   .forEach(id => $(id).addEventListener('input', actualizarPreviaPrestamo));
+$('prestamoDiaHabil').addEventListener('change', actualizarPreviaPrestamo);
 
 // Funciones usadas desde los onclick del HTML.
 Object.assign(window, {
@@ -1381,7 +1677,9 @@ Object.assign(window, {
   cambiarVista, actualizarFormularioMov, borrarMovimiento, cerrarModal,
   guardarMovimiento, guardarCuenta, editarCuenta, borrarCuenta,
   guardarPrestamo, editarPrestamo, borrarPrestamo, deshacer,
-  abrirFichaPrestamo, cambiarRangoGraficas, aplicarTema
+  abrirFichaPrestamo, cambiarRangoGraficas, aplicarTema,
+  cambiarFiltroCuenta, abrirVistaPrestamo, seleccionarPrestamo,
+  abrirVistaCuenta, seleccionarCuenta
 });
 
 mostrarAvisoCore();

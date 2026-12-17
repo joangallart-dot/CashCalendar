@@ -17,6 +17,19 @@
  *  - Préstamo: capitalPendienteCents es el capital a repartir en cuotas
  *    desde primeraCuotaFecha. La deuda de hoy se calcula restando las
  *    cuotas pagadas (no históricas).
+ *  - Campos extra del préstamo: capitalInicialCents (concedido, opcional),
+ *    tipoInteres 'fijo'|'variable', referencia (texto libre, solo en los
+ *    datos privados) y diaHabil: si la cuota nominal cae en fin de semana
+ *    se cobra el último día hábil anterior (viernes). El movimiento guarda
+ *    `fecha` = fecha de cargo y `fechaNominal` = vencimiento nominal;
+ *    intereses y amortización siguen el calendario nominal mensual.
+ *  - Cuotas `anterior: true`: pagadas antes de primeraCuotaFecha (p. ej.
+ *    importadas de un Excel, incluso desde la primera cuota del préstamo).
+ *    Bajan la cuenta de cargo si caen tras su fecha de corte, pero no la
+ *    deuda de hoy, porque capitalPendienteCents ya es el pendiente tras
+ *    ellas. Las anteriores a la fecha de corte de la cuenta no alteran
+ *    ningún saldo (ya están reflejadas en el saldo inicial) y solo cuentan
+ *    para la ficha, la tabla y el progreso del préstamo.
  *  - TIN opcional (tinAnual, % anual): si es > 0 la amortización es
  *    francesa y cada cuota guarda importeCents (lo que sale de la cuenta),
  *    capitalCents e interesesCents; la deuda baja solo por el capital.
@@ -59,6 +72,19 @@
   }
   function inicioMes(s) { var p = parseFecha(s); return fechaStr(p.y, p.m, 1); }
   function finMes(s) { var p = parseFecha(s); return fechaStr(p.y, p.m, diasEnMes(p.y, p.m)); }
+  function diaSemana(s) { var p = parseFecha(s); return new Date(p.y, p.m, p.d).getDay(); } // 0 dom, 6 sáb
+  function esFinDeSemana(s) { var d = diaSemana(s); return d === 0 || d === 6; }
+  function anteriorDiaHabil(s) {
+    var d = diaSemana(s);
+    if (d === 6) return sumarDias(s, -1); // sábado -> viernes
+    if (d === 0) return sumarDias(s, -2); // domingo -> viernes
+    return s;
+  }
+  // Fecha real de cargo de una cuota con vencimiento nominal `fechaNominal`:
+  // el banco cobra el último día hábil del mes, no el lunes siguiente.
+  function fechaCargoCuota(fechaNominal, diaHabil) {
+    return diaHabil ? anteriorDiaHabil(fechaNominal) : fechaNominal;
+  }
   function inicioSemana(s) { // lunes
     var p = parseFecha(s);
     var dow = new Date(p.y, p.m, p.d).getDay(); // 0 dom
@@ -185,9 +211,21 @@
       : Math.max(0, (mov.importeCents || 0) - capitalCuotaCents(mov));
   }
   function deudaPrestamo(data, prestamo, hastaFecha) {
+    // capitalPendienteCents es el pendiente a la primera cuota prevista.
+    // Antes de esa fecha, la deuda era ese pendiente más el capital de
+    // las cuotas anteriores aún no vencidas en `hastaFecha` (así la ficha
+    // y las gráficas muestran el préstamo entero desde el principio).
+    if (hastaFecha && prestamo.primeraCuotaFecha && hastaFecha < prestamo.primeraCuotaFecha) {
+      var deuda = prestamo.capitalPendienteCents || 0;
+      cuotasDePrestamo(data, prestamo.id).forEach(function (m) {
+        if (m.historica || !m.anterior) return;
+        if ((m.fechaNominal || m.fecha) > hastaFecha) deuda += capitalCuotaCents(m);
+      });
+      return deuda;
+    }
     var pagado = 0;
     cuotasDePrestamo(data, prestamo.id).forEach(function (m) {
-      if (m.historica) return;
+      if (m.historica || m.anterior) return;
       if (m.estado === 'pagado' && (!hastaFecha || m.fecha <= hastaFecha)) {
         pagado += capitalCuotaCents(m);
       }
@@ -196,9 +234,12 @@
   }
   // Deuda prevista a una fecha: también restan las cuotas previstas hasta ella.
   function deudaPrevistaPrestamo(data, prestamo, hastaFecha) {
+    if (prestamo.primeraCuotaFecha && hastaFecha < prestamo.primeraCuotaFecha) {
+      return deudaPrestamo(data, prestamo, hastaFecha);
+    }
     var restado = 0;
     cuotasDePrestamo(data, prestamo.id).forEach(function (m) {
-      if (m.historica) return;
+      if (m.historica || m.anterior) return;
       if (m.fecha <= hastaFecha) restado += capitalCuotaCents(m);
     });
     return Math.max(0, (prestamo.capitalPendienteCents || 0) - restado);
@@ -215,9 +256,13 @@
   // cuota es capital; con TIN (amortización francesa) cada cuota paga
   // primero los intereses del mes sobre el pendiente y el resto capital.
   // La última cuota se ajusta para cerrar a cero exacto.
-  // Devuelve { ok, error, cuotas: [{numero, fecha, cuotaCents,
+  // Con prestamo.diaHabil, `fecha` de cada fila es la de cargo (viernes si
+  // el vencimiento cae en fin de semana) y `fechaNominal` el vencimiento;
+  // intereses y capital se calculan por meses nominales. Las fechas
+  // ocupadas se comparan por fecha nominal.
+  // Devuelve { ok, error, cuotas: [{numero, fecha, fechaNominal, cuotaCents,
   // capitalCents, interesesCents, pendienteTrasCents}], totalCuotasCents,
-  // totalInteresesCents, fechaFin }.
+  // totalInteresesCents, fechaFin, fechaFinNominal }.
   function tablaAmortizacion(prestamo, capitalCents, primeraFecha, fechasOcupadas) {
     var vacia = { ok: false, error: null, cuotas: [], totalCuotasCents: 0,
       totalInteresesCents: 0, fechaFin: null };
@@ -244,9 +289,10 @@
         vacia.error = 'plazo_excesivo';
         return vacia;
       }
-      var fecha = sumarMeses(primeraFecha, i, diaPago);
+      var fechaNominal = sumarMeses(primeraFecha, i, diaPago);
       i++;
-      if (fechasOcupadas && fechasOcupadas[fecha]) continue;
+      if (fechasOcupadas && fechasOcupadas[fechaNominal]) continue;
+      var fecha = fechaCargoCuota(fechaNominal, !!prestamo.diaHabil);
       var intereses = tipoMensual > 0 ? Math.round(pendiente * tipoMensual) : 0;
       var capital, importe;
       if (pendiente + intereses <= cuota) {
@@ -258,7 +304,8 @@
       }
       pendiente -= capital;
       filas.push({
-        numero: filas.length + 1, fecha: fecha, cuotaCents: importe,
+        numero: filas.length + 1, fecha: fecha, fechaNominal: fechaNominal,
+        cuotaCents: importe,
         capitalCents: capital, interesesCents: intereses,
         pendienteTrasCents: pendiente
       });
@@ -267,7 +314,8 @@
       ok: true, error: null, cuotas: filas,
       totalCuotasCents: filas.reduce(function (s, f) { return s + f.cuotaCents; }, 0),
       totalInteresesCents: filas.reduce(function (s, f) { return s + f.interesesCents; }, 0),
-      fechaFin: filas.length ? filas[filas.length - 1].fecha : null
+      fechaFin: filas.length ? filas[filas.length - 1].fecha : null,
+      fechaFinNominal: filas.length ? filas[filas.length - 1].fechaNominal : null
     };
   }
   // Genera la lista de movimientos-cuota (sin tocar data).
@@ -276,7 +324,8 @@
     if (!tabla.ok) return [];
     return tabla.cuotas.map(function (f) {
       return {
-        id: uid('m'), fecha: f.fecha, orden: 999, tipo: 'prestamo',
+        id: uid('m'), fecha: f.fecha, fechaNominal: f.fechaNominal,
+        orden: 999, tipo: 'prestamo',
         concepto: 'Cuota ' + prestamo.nombre, importeCents: f.cuotaCents,
         capitalCents: f.capitalCents, interesesCents: f.interesesCents,
         cuentaId: prestamo.cuentaCargoId || null, prestamoId: prestamo.id,
@@ -295,7 +344,9 @@
       return m.historica || m.estado === 'pagado' || m.editada;
     });
     var cubierto = 0;
-    conservadas.forEach(function (m) { if (!m.historica) cubierto += capitalCuotaCents(m); });
+    conservadas.forEach(function (m) {
+      if (!m.historica && !m.anterior) cubierto += capitalCuotaCents(m);
+    });
     var restante = (prestamo.capitalPendienteCents || 0) - cubierto;
     if (restante <= 0 || !prestamo.primeraCuotaFecha) {
       // Nada que generar: se retiran las previstas no conservadas.
@@ -308,7 +359,11 @@
       return 0;
     }
     var fechasOcupadas = {};
-    conservadas.forEach(function (m) { if (!m.historica) fechasOcupadas[m.fecha] = true; });
+    conservadas.forEach(function (m) {
+      // Una cuota movida a mano se respeta: su mes nominal queda ocupado
+      // aunque la fecha de cargo sea otra.
+      if (!m.historica && !m.anterior) fechasOcupadas[m.fechaNominal || m.fecha] = true;
+    });
     var tabla = tablaAmortizacion(prestamo, restante, prestamo.primeraCuotaFecha, fechasOcupadas);
     if (!tabla.ok) return -1; // sin tocar los datos
     var idsConservadas = {};
@@ -318,7 +373,8 @@
     });
     tabla.cuotas.forEach(function (f) {
       var cuota = {
-        id: uid('m'), fecha: f.fecha, orden: 0, tipo: 'prestamo',
+        id: uid('m'), fecha: f.fecha, fechaNominal: f.fechaNominal,
+        orden: 0, tipo: 'prestamo',
         concepto: 'Cuota ' + prestamo.nombre, importeCents: f.cuotaCents,
         capitalCents: f.capitalCents, interesesCents: f.interesesCents,
         cuentaId: prestamo.cuentaCargoId || null, prestamoId: prestamo.id,
@@ -334,7 +390,14 @@
   // filas con pendiente tras cada cuota, progreso y totales.
   function amortizacionPrestamo(data, prestamo, hoy) {
     var cuotas = cuotasDePrestamo(data, prestamo.id);
-    var pendiente = prestamo.capitalPendienteCents || 0;
+    var base = prestamo.capitalPendienteCents || 0;
+    var capitalAnterior = 0;
+    cuotas.forEach(function (m) {
+      if (!m.historica && m.anterior) capitalAnterior += capitalCuotaCents(m);
+    });
+    // Pendiente antes de la primera cuota de la lista: el capital a
+    // repartir más lo ya amortizado por las cuotas anteriores importadas.
+    var pendiente = base + capitalAnterior;
     var pagadoCapital = 0, totalCuotas = 0, totalIntereses = 0;
     var filas = cuotas.map(function (m, idx) {
       var capital = capitalCuotaCents(m);
@@ -346,26 +409,51 @@
         if (m.estado === 'pagado') pagadoCapital += capital;
       }
       return {
-        numero: idx + 1, id: m.id, fecha: m.fecha, estado: m.estado,
-        historica: !!m.historica, editada: !!m.editada,
+        numero: idx + 1, id: m.id, fecha: m.fecha,
+        fechaNominal: m.fechaNominal || m.fecha, estado: m.estado,
+        historica: !!m.historica, editada: !!m.editada, anterior: !!m.anterior,
         cuotaCents: m.importeCents || 0, capitalCents: capital,
         interesesCents: intereses, pendienteTrasCents: pendiente
       };
     });
     var deudaHoy = deudaPrestamo(data, prestamo, hoy);
-    var base = prestamo.capitalPendienteCents || 0;
+    var capitalInicial = prestamo.capitalInicialCents != null
+      ? prestamo.capitalInicialCents : base + capitalAnterior;
+    var amortizado = prestamo.capitalInicialCents != null
+      ? Math.max(0, capitalInicial - deudaHoy) : pagadoCapital;
+    var noHistoricas = filas.filter(function (f) { return !f.historica; });
     return {
       filas: filas,
-      capitalInicialCents: base,
-      pagadoCapitalCents: pagadoCapital,
+      capitalInicialCents: capitalInicial,
+      capitalBaseCents: base,
+      pagadoCapitalCents: amortizado,
       deudaHoyCents: deudaHoy,
-      progreso: base > 0 ? Math.min(1, pagadoCapital / base) : 0,
+      progreso: capitalInicial > 0 ? Math.min(1, amortizado / capitalInicial) : 0,
       totalCuotasCents: totalCuotas,
       totalInteresesCents: totalIntereses,
-      fechaFin: filas.length ? filas[filas.length - 1].fecha : null,
+      fechaFin: noHistoricas.length ? noHistoricas[noHistoricas.length - 1].fecha : null,
+      fechaFinNominal: noHistoricas.length
+        ? noHistoricas[noHistoricas.length - 1].fechaNominal : null,
       proximaCuota: proximaCuota(data, prestamo.id),
-      numCuotas: filas.filter(function (f) { return !f.historica; }).length,
-      numPagadas: filas.filter(function (f) { return !f.historica && f.estado === 'pagado'; }).length
+      numCuotas: noHistoricas.length,
+      numPagadas: noHistoricas.filter(function (f) { return f.estado === 'pagado'; }).length,
+      numPendientes: noHistoricas.filter(function (f) { return f.estado === 'previsto'; }).length
+    };
+  }
+  // Resumen de todos los préstamos: concedido, amortizado y pendiente.
+  function resumenPrestamos(data, hoy) {
+    var concedido = 0, pendiente = 0;
+    var detalle = data.prestamos.map(function (p) {
+      var ficha = amortizacionPrestamo(data, p, hoy);
+      concedido += ficha.capitalInicialCents;
+      pendiente += ficha.deudaHoyCents;
+      return { prestamo: p, ficha: ficha };
+    });
+    var amortizado = Math.max(0, concedido - pendiente);
+    return {
+      detalle: detalle, concedidoCents: concedido,
+      amortizadoCents: amortizado, pendienteCents: pendiente,
+      progreso: concedido > 0 ? Math.min(1, amortizado / concedido) : 0
     };
   }
   // Al cargar: las cuotas previstas con fecha <= hoy pasan a pagadas,
@@ -387,6 +475,44 @@
     mov.estado = estado;
     mov.manualPrevista = estado === 'previsto';
     return true;
+  }
+
+  // ---------- movimientos por cuenta ----------
+  function movimientoAfectaCuenta(mov, cuentaId) {
+    return mov.cuentaId === cuentaId || mov.cuentaDestinoId === cuentaId;
+  }
+  function movimientosCuenta(data, cuentaId, desde, hasta) {
+    return ordenarMovimientos(data.movimientos.filter(function (m) {
+      return movimientoAfectaCuenta(m, cuentaId)
+        && (!desde || m.fecha >= desde) && (!hasta || m.fecha <= hasta);
+    }));
+  }
+  // Totales de una cuenta en un periodo: ingresos y gastos propios, cuotas
+  // de préstamo cargadas y traspasos que entran/salen. `balanceCents` es
+  // el efecto neto sobre la cuenta (incluye cuotas previstas).
+  function totalesCuentaPeriodo(data, cuentaId, desde, hasta) {
+    var t = {
+      ingresosCents: 0, gastosCents: 0, cuotasCents: 0,
+      cuotasPagadasCents: 0, cuotasPrevistasCents: 0,
+      traspasosEntradaCents: 0, traspasosSalidaCents: 0,
+      balanceCents: 0, numMovimientos: 0
+    };
+    movimientosCuenta(data, cuentaId, desde, hasta).forEach(function (m) {
+      t.numMovimientos++;
+      var imp = m.importeCents || 0;
+      if (m.tipo === 'ingreso') t.ingresosCents += imp;
+      else if (m.tipo === 'gasto') t.gastosCents += imp;
+      else if (m.tipo === 'prestamo') {
+        t.cuotasCents += imp;
+        if (m.estado === 'pagado') t.cuotasPagadasCents += imp;
+        else t.cuotasPrevistasCents += imp;
+      } else if (m.tipo === 'traspaso') {
+        if (m.cuentaDestinoId === cuentaId) t.traspasosEntradaCents += imp;
+        else t.traspasosSalidaCents += imp;
+      }
+      t.balanceCents += efectoEnCuenta(m, cuentaId, { incluirPrevistos: true });
+    });
+    return t;
   }
 
   // ---------- totales ----------
@@ -565,6 +691,19 @@
       if (p.tinAnual != null && !(typeof p.tinAnual === 'number' && p.tinAnual >= 0 && p.tinAnual < 100)) {
         errores.push('TIN inválido en préstamo ' + p.id);
       }
+      if (p.capitalInicialCents != null &&
+          (!Number.isInteger(p.capitalInicialCents) || p.capitalInicialCents < 0)) {
+        errores.push('Capital inicial inválido en préstamo ' + p.id);
+      }
+      if (p.tipoInteres != null && p.tipoInteres !== 'fijo' && p.tipoInteres !== 'variable') {
+        errores.push('Tipo de interés inválido en préstamo ' + p.id);
+      }
+      if (p.referencia != null && typeof p.referencia !== 'string') {
+        errores.push('Referencia inválida en préstamo ' + p.id);
+      }
+      if (p.diaHabil != null && typeof p.diaHabil !== 'boolean') {
+        errores.push('Opción de día hábil inválida en préstamo ' + p.id);
+      }
     });
     var tipos = { ingreso: 1, gasto: 1, traspaso: 1, prestamo: 1 };
     data.movimientos.forEach(function (m) {
@@ -572,6 +711,9 @@
       if (idsMov[m.id]) errores.push('Movimiento duplicado: ' + m.id);
       idsMov[m.id] = true;
       if (!esFechaValida(m.fecha)) errores.push('Fecha inválida en movimiento ' + m.id);
+      if (m.fechaNominal != null && !esFechaValida(m.fechaNominal)) {
+        errores.push('Fecha nominal inválida en movimiento ' + m.id);
+      }
       if (!tipos[m.tipo]) errores.push('Tipo inválido en movimiento ' + m.id);
       if (!Number.isInteger(m.importeCents) || m.importeCents < 0) {
         errores.push('Importe no entero en movimiento ' + m.id);
@@ -629,9 +771,11 @@
         capitalPendienteCents: Math.max(0, eurosACents(deudaV1[p.id] || 0)),
         cuotaCents: p.cuota ? eurosACents(p.cuota) : null,
         diaPago: p.diaPago || null,
-        primeraCuotaFecha: null,      // a confirmar por el usuario
-        cuentaCargoId: null,          // a confirmar por el usuario
+        primeraCuotaFecha: null,      // a confirmar por Joan
+        cuentaCargoId: null,          // a confirmar por Joan
         pendienteConfigurar: true, tinAnual: null,
+        capitalInicialCents: p.capInicial ? eurosACents(p.capInicial) : null,
+        tipoInteres: null, referencia: null, diaHabil: true,
         activo: p.activo !== false
       });
     });
@@ -706,6 +850,8 @@
     pad: pad, fechaStr: fechaStr, hoyStr: hoyStr, parseFecha: parseFecha,
     esFechaValida: esFechaValida, diasEnMes: diasEnMes, sumarDias: sumarDias,
     sumarMeses: sumarMeses, inicioMes: inicioMes, finMes: finMes,
+    diaSemana: diaSemana, esFinDeSemana: esFinDeSemana,
+    anteriorDiaHabil: anteriorDiaHabil, fechaCargoCuota: fechaCargoCuota,
     inicioSemana: inicioSemana, eurosACents: eurosACents,
     centsAEuros: centsAEuros, formatoEur: formatoEur, uid: uid,
     normalizarConcepto: normalizarConcepto,
@@ -716,6 +862,9 @@
     deudaPrevistaPrestamo: deudaPrevistaPrestamo, proximaCuota: proximaCuota,
     capitalCuotaCents: capitalCuotaCents, interesesCuotaCents: interesesCuotaCents,
     tablaAmortizacion: tablaAmortizacion, amortizacionPrestamo: amortizacionPrestamo,
+    resumenPrestamos: resumenPrestamos,
+    movimientoAfectaCuenta: movimientoAfectaCuenta,
+    movimientosCuenta: movimientosCuenta, totalesCuentaPeriodo: totalesCuentaPeriodo,
     generarCuotas: generarCuotas, regenerarCuotas: regenerarCuotas,
     serieMensual: serieMensual, rangoSerie: rangoSerie,
     autoPagarCuotas: autoPagarCuotas, marcarCuota: marcarCuota,

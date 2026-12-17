@@ -29,10 +29,33 @@ y el patrimonio. Node + Express, un `data.json`, Docker en el puerto 2098.
   (amortización francesa): de la cuenta sale la cuota entera, pero la deuda
   baja solo por la parte de capital. Sin TIN, toda la cuota es capital,
   como hasta ahora. Si la cuota no cubre ni los intereses del primer mes,
-  avisa y no genera nada. Pulsando un préstamo en la barra lateral (o
-  «Ver ficha» en Préstamos) se abre su ficha: progreso amortizado,
+  avisa y no genera nada. Pulsando un préstamo en la barra lateral se abre
+  su ficha en la pantalla de Préstamos: progreso amortizado,
   pendiente, próxima cuota, fecha de fin, gráfica del pendiente y tabla
   completa con estados pagada/prevista.
+- **Pantalla de Préstamos** (botón «💳 Préstamos»): resumen de todos los
+  préstamos (total concedido, amortizado y pendiente, con barra de
+  progreso), selector desplegable y tarjetas para escoger uno, y su ficha
+  completa: cuenta de cargo, capital inicial y pendiente, cuota, cuotas
+  pendientes, próxima cuota, vencimiento final, periodicidad mensual, TIN
+  y tipo de interés (fijo/variable), referencia opcional y tabla de pagos
+  hechos y previstos (fecha de cargo, intereses, capital, total,
+  pendiente tras cada cuota y estado). Botón para añadir un préstamo nuevo.
+  Al crear/editar se pueden rellenar capital inicial, tipo de interés y
+  referencia (solo queda en tu `data.json`).
+- **Día hábil**: cada préstamo tiene la opción (activada por defecto en
+  los nuevos) «si la cuota cae en fin de semana, cobrarla el último día
+  hábil anterior». En el calendario la cuota se ve el viernes; la tabla muestra la
+  fecha de cargo y, si difiere, el vencimiento nominal. Intereses y
+  amortización siguen el calendario nominal mensual. Una cuota movida a
+  mano a otro día se respeta al regenerar el préstamo.
+- **Pantalla de Cuentas** (botón «🏦 Cuentas») y **filtro por cuenta**:
+  pulsando una cuenta (en la barra lateral o en las tarjetas) se ven solo
+  sus movimientos del mes visible, editables, con saldo de hoy, previsto a
+  fin de mes e ingresos/gastos/cuotas/traspasos del mes. En el calendario
+  (día/semana/mes/año) el selector «Ver solo la cuenta» filtra movimientos
+  y totales por una cuenta. Botones para añadir cuenta o préstamo nuevos
+  también en la barra lateral.
 - **Gráficas** (botón «📈 Gráficas»): apartado único con gráficas separadas por tema (mezclarlas
   en una sola confundiría las escalas): saldo por cuenta y total, deuda por
   préstamo y total, ingresos frente a gastos+cuotas por mes, y patrimonio

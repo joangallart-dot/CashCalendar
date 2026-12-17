@@ -387,3 +387,155 @@ test('serie mensual: saldos, deuda y patrimonio a fin de mes con previstos', () 
   assert.equal(todo[0], '2026-11-01');
   assert.equal(todo[1], '2027-12-31'); // hasta la última cuota
 });
+
+test('día hábil: cuota de fin de semana se cobra el viernes anterior, nominal intacta', () => {
+  // 31 ene 2027 es domingo; 28 feb 2027 domingo; 31 may 2027 lunes.
+  assert.equal(C.esFinDeSemana('2027-01-31'), true);
+  assert.equal(C.anteriorDiaHabil('2027-01-30'), '2027-01-29'); // sáb -> vie
+  assert.equal(C.anteriorDiaHabil('2027-01-31'), '2027-01-29'); // dom -> vie
+  assert.equal(C.anteriorDiaHabil('2027-02-01'), '2027-02-01');
+  // Como en el Excel de Joan: vencimiento sáb 2026-10-31, cargo vie 2026-10-30.
+  assert.equal(C.fechaCargoCuota('2026-10-31', true), '2026-10-30');
+  assert.equal(C.fechaCargoCuota('2026-10-31', false), '2026-10-31');
+  const p = { id: 'p1', nombre: 'X', cuotaCents: 10000, diaPago: 31, cuentaCargoId: 'c1', diaHabil: true };
+  const tabla = C.tablaAmortizacion(p, 40000, '2027-01-31');
+  assert.deepEqual(tabla.cuotas.map(f => f.fechaNominal),
+    ['2027-01-31', '2027-02-28', '2027-03-31', '2027-04-30']);
+  assert.deepEqual(tabla.cuotas.map(f => f.fecha),
+    ['2027-01-29', '2027-02-26', '2027-03-31', '2027-04-30']);
+  assert.equal(tabla.fechaFinNominal, '2027-04-30');
+  // Sin día hábil, cargo = nominal (comportamiento anterior).
+  const sin = C.tablaAmortizacion({ ...p, diaHabil: false }, 40000, '2027-01-31');
+  assert.deepEqual(sin.cuotas.map(f => f.fecha), sin.cuotas.map(f => f.fechaNominal));
+  // Los intereses siguen el mes nominal, no el día de cargo.
+  const conTin = C.tablaAmortizacion({ ...p, tinAnual: 12, cuotaCents: 20000 }, 240000, '2027-01-31');
+  assert.equal(conTin.cuotas[0].interesesCents, 2400);
+  assert.equal(conTin.cuotas[0].fecha, '2027-01-29');
+  assert.equal(conTin.cuotas[0].fechaNominal, '2027-01-31');
+});
+
+test('día hábil: regenerar respeta cuota movida a mano y no duplica su mes', () => {
+  const d = datosBase();
+  const p = {
+    id: 'p1', nombre: 'X', capitalPendienteCents: 40000, cuotaCents: 10000,
+    diaPago: 31, primeraCuotaFecha: '2027-01-31', cuentaCargoId: 'c1', diaHabil: true
+  };
+  d.prestamos.push(p);
+  assert.equal(C.regenerarCuotas(d, 'p1'), 4);
+  let cuotas = C.cuotasDePrestamo(d, 'p1');
+  assert.equal(cuotas[0].fecha, '2027-01-29');       // cargo viernes anterior
+  assert.equal(cuotas[0].fechaNominal, '2027-01-31');
+  // Joan mueve esa cuota a mano a otro día (p. ej. se la cobraron el miércoles).
+  const movida = cuotas[0];
+  C.moverMovimiento(d, movida.id, '2027-01-27', 0);
+  movida.editada = true;
+  assert.equal(C.regenerarCuotas(d, 'p1'), 3); // regenera el resto, sin duplicar enero
+  cuotas = C.cuotasDePrestamo(d, 'p1');
+  assert.equal(cuotas.length, 4);
+  assert.ok(cuotas.some(c => c.id === movida.id && c.fecha === '2027-01-27'));
+  assert.equal(cuotas.filter(c => (c.fechaNominal || c.fecha) === '2027-01-31').length, 1);
+  assert.equal(cuotas.reduce((s, c) => s + c.importeCents, 0), 40000);
+  assert.deepEqual(C.validarDatos(d), []);
+});
+
+test('campos nuevos del préstamo y cuotas anteriores importadas', () => {
+  const d = datosBase();
+  const p = {
+    id: 'p1', nombre: 'Banco', capitalInicialCents: 600000,
+    capitalPendienteCents: 349516, cuotaCents: 9265, diaPago: 31,
+    primeraCuotaFecha: '2026-12-31', cuentaCargoId: 'c1',
+    tinAnual: 10.5, tipoInteres: 'fijo', referencia: 'REF-1', diaHabil: true
+  };
+  d.prestamos.push(p);
+  // Cuota pagada anterior a la primera prevista: baja la cuenta, no la deuda.
+  d.movimientos.push(mov({
+    tipo: 'prestamo', prestamoId: 'p1', estado: 'pagado', anterior: true, editada: true,
+    fecha: '2026-11-30', fechaNominal: '2026-11-30',
+    importeCents: 9265, capitalCents: 6153, interesesCents: 3112
+  }));
+  assert.equal(C.regenerarCuotas(d, 'p1'), 46);
+  const cuotas = C.cuotasDePrestamo(d, 'p1');
+  assert.equal(cuotas.length, 47); // 1 anterior + 46 previstas
+  const dic = cuotas.find(c => c.fechaNominal === '2026-12-31');
+  assert.equal(dic.interesesCents, 3058);
+  assert.equal(dic.capitalCents, 6207);
+  assert.equal(cuotas[cuotas.length - 1].fechaNominal, '2030-09-30');
+  // Deuda de hoy = pendiente tras las anteriores; cuenta sí bajó en noviembre.
+  assert.equal(C.deudaPrestamo(d, p, '2026-12-17'), 349516);
+  assert.equal(C.calcSaldos(d, '2026-12-17').c1, 100000 - 9265);
+  const ficha = C.amortizacionPrestamo(d, p, '2026-12-17');
+  assert.equal(ficha.capitalInicialCents, 600000);
+  assert.equal(ficha.pagadoCapitalCents, 600000 - 349516);
+  assert.equal(ficha.numPagadas, 1);
+  assert.equal(ficha.numPendientes, 46);
+  assert.equal(ficha.filas[0].pendienteTrasCents, 349516);
+  assert.equal(ficha.filas[ficha.filas.length - 1].pendienteTrasCents, 0);
+  assert.equal(ficha.fechaFinNominal, '2030-09-30');
+  const resumen = C.resumenPrestamos(d, '2026-12-17');
+  assert.equal(resumen.concedidoCents, 600000);
+  assert.equal(resumen.pendienteCents, 349516);
+  assert.equal(resumen.amortizadoCents, 600000 - 349516);
+  assert.deepEqual(C.validarDatos(d), []);
+  // Validación de campos nuevos rotos.
+  const mal = datosBase();
+  mal.prestamos.push({ ...p, id: 'p2', tipoInteres: 'raro', capitalInicialCents: -1 });
+  assert.ok(C.validarDatos(mal).length >= 2);
+});
+
+test('préstamo entero desde el principio: cuotas anteriores a la fecha de corte no alteran saldos', () => {
+  const d = datosBase();
+  d.cuentas[0].fechaCorte = '2026-06-01'; // saldo inicial a 1 de junio
+  const p = {
+    id: 'p1', nombre: 'Banco', capitalInicialCents: 600000,
+    capitalPendienteCents: 349516, cuotaCents: 9265, diaPago: 31,
+    primeraCuotaFecha: '2026-12-31', cuentaCargoId: 'c1',
+    tinAnual: 10.5, tipoInteres: 'fijo', diaHabil: true
+  };
+  d.prestamos.push(p);
+  d.movimientos.push(mov({
+    tipo: 'prestamo', prestamoId: 'p1', estado: 'pagado', anterior: true,
+    fecha: '2026-05-29', fechaNominal: '2026-05-31',
+    importeCents: 9265, capitalCents: 6000, interesesCents: 3265
+  }));
+  d.movimientos.push(mov({
+    tipo: 'prestamo', prestamoId: 'p1', estado: 'pagado', anterior: true, editada: true,
+    fecha: '2026-11-30', fechaNominal: '2026-11-30',
+    importeCents: 9265, capitalCents: 6153, interesesCents: 3112
+  }));
+  assert.equal(C.regenerarCuotas(d, 'p1'), 46);
+  assert.equal(C.calcSaldos(d, '2026-12-17').c1, 100000 - 9265);
+  assert.equal(C.calcSaldos(d, '2026-12-31', { incluirPrevistos: true }).c1,
+    100000 - 9265 - 9265);
+  assert.equal(C.deudaPrestamo(d, p, '2026-04-30'), 349516 + 6000 + 6153);
+  assert.equal(C.deudaPrestamo(d, p, '2026-05-31'), 349516 + 6153);
+  assert.equal(C.deudaPrestamo(d, p, '2026-12-17'), 349516);
+  const ficha = C.amortizacionPrestamo(d, p, '2026-12-17');
+  assert.equal(ficha.numPagadas, 2);
+  assert.equal(ficha.numPendientes, 46);
+  assert.equal(ficha.filas[0].pendienteTrasCents, 349516 + 6153);
+  assert.equal(ficha.filas[1].pendienteTrasCents, 349516);
+  assert.equal(ficha.filas[ficha.filas.length - 1].pendienteTrasCents, 0);
+  assert.deepEqual(C.validarDatos(d), []);
+});
+
+test('movimientos y totales por cuenta (con traspasos y cuotas)', () => {
+  const d = datosBase();
+  d.prestamos.push({ id: 'p1', nombre: 'X', capitalPendienteCents: 10000, cuotaCents: 5000, diaPago: 5, primeraCuotaFecha: '2026-12-05', cuentaCargoId: 'c1' });
+  d.movimientos.push(
+    mov({ fecha: '2026-12-01', tipo: 'ingreso', importeCents: 100000 }),
+    mov({ fecha: '2026-12-02', importeCents: 20000 }),
+    mov({ fecha: '2026-12-03', tipo: 'traspaso', cuentaId: 'c1', cuentaDestinoId: 'c2', importeCents: 30000 }),
+    mov({ fecha: '2026-12-04', tipo: 'traspaso', cuentaId: 'c2', cuentaDestinoId: 'c1', importeCents: 5000 }),
+    mov({ fecha: '2026-12-05', tipo: 'prestamo', prestamoId: 'p1', estado: 'previsto', importeCents: 5000 }),
+    mov({ fecha: '2026-11-20', importeCents: 9999 }) // fuera de periodo
+  );
+  assert.equal(C.movimientosCuenta(d, 'c1', '2026-12-01', '2026-12-31').length, 5);
+  assert.equal(C.movimientosCuenta(d, 'c2', '2026-12-01', '2026-12-31').length, 2);
+  const t = C.totalesCuentaPeriodo(d, 'c1', '2026-12-01', '2026-12-31');
+  assert.equal(t.ingresosCents, 100000);
+  assert.equal(t.gastosCents, 20000);
+  assert.equal(t.cuotasPrevistasCents, 5000);
+  assert.equal(t.traspasosSalidaCents, 30000);
+  assert.equal(t.traspasosEntradaCents, 5000);
+  assert.equal(t.balanceCents, 100000 - 20000 - 30000 + 5000 - 5000);
+});
