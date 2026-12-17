@@ -5,9 +5,9 @@ services:
     restart: unless-stopped
     ports:
       - "2098:80"
-    environment:
-      # Opcional: quita el comentario y pon una contraseña para pedirla al entrar.
-      # - CASHCALENDAR_PASSWORD=cambia-esta-contrasena
+    # Contrasenya opcional: descomenta les dues línies següents i posa la teva.
+    # environment:
+    #   - CASHCALENDAR_PASSWORD=la-teva-contrasenya
     volumes:
       # data.json y las copias de seguridad viven en la carpeta del NAS,
       # fuera de la imagen: reconstruir el contenedor no pierde datos.
