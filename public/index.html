@@ -599,10 +599,20 @@ function descargar() {
 }
 function toast(msg, esError = false, conDeshacer = false) {
   const t = $('toast');
-  t.innerHTML = esc(msg) + (conDeshacer ? '<button onclick="deshacer()">Deshacer</button>' : '');
+  t.innerHTML = esc(msg)
+    + (conDeshacer ? '<button onclick="deshacer()">Deshacer</button>' : '')
+    + (esError ? '<button onclick="cerrarToast()" title="Cerrar">✕</button>' : '');
   t.className = 'toast show' + (esError ? ' error' : '');
   clearTimeout(t._timer);
-  t._timer = setTimeout(() => t.classList.remove('show'), conDeshacer ? 6000 : 2600);
+  // Los errores quedan 12 s para poder leerlos (en el móvil, p. ej.);
+  // los avisos de éxito, como antes.
+  t._timer = setTimeout(() => t.classList.remove('show'),
+    esError ? 12000 : conDeshacer ? 6000 : 2600);
+}
+function cerrarToast() {
+  const t = $('toast');
+  clearTimeout(t._timer);
+  t.classList.remove('show');
 }
 function deshacer() {
   if (!copiaDeshacer) return;
@@ -885,14 +895,16 @@ function vistaDia() {
       + '<div class="detalle">' + esc(detalle) + '</div></div>'
       + '<span class="importe ' + (m.tipo === 'ingreso' ? 'positive' : m.tipo === 'traspaso' ? 'neutral' : 'negative') + '">'
       + signoMov(m) + eur(m.importeCents) + '</span>'
+      + '<button class="mini" title="Editar o eliminar">✏️</button>'
       + '<button class="mini" title="Subir">↑</button><button class="mini" title="Bajar">↓</button>'
       + (m.tipo === 'prestamo'
           ? '<button class="mini">' + (prevista ? 'Marcar pagada' : 'Marcar prevista') + '</button>' : '');
     fila.querySelector('.info').onclick = () => abrirMovimiento(fechaRef, m.id);
     const botones = fila.querySelectorAll('button');
-    botones[0].onclick = () => { C.reordenarEnDia(data, m.id, -1); guardar(false); render(); };
-    botones[1].onclick = () => { C.reordenarEnDia(data, m.id, 1); guardar(false); render(); };
-    if (botones[2]) botones[2].onclick = () => {
+    botones[0].onclick = () => abrirMovimiento(fechaRef, m.id);
+    botones[1].onclick = () => { C.reordenarEnDia(data, m.id, -1); guardar(false); render(); };
+    botones[2].onclick = () => { C.reordenarEnDia(data, m.id, 1); guardar(false); render(); };
+    if (botones[3]) botones[3].onclick = () => {
       C.marcarCuota(data, m.id, prevista ? 'pagado' : 'previsto');
       guardar(false); render();
     };
@@ -1324,11 +1336,13 @@ function filaMovimientoCuenta(m) {
     + '<div class="detalle">' + esc(detalle) + '</div></div>'
     + '<span class="importe ' + (m.tipo === 'ingreso' ? 'positive' : m.tipo === 'traspaso' ? 'neutral' : 'negative') + '">'
     + signoMov(m) + eur(m.importeCents) + '</span>'
+    + '<button class="mini" title="Editar o eliminar">✏️</button>'
     + (m.tipo === 'prestamo'
         ? '<button class="mini">' + (prevista ? 'Marcar pagada' : 'Marcar prevista') + '</button>' : '');
   fila.querySelector('.info').onclick = () => abrirMovimiento(m.fecha, m.id);
-  const btn = fila.querySelector('button');
-  if (btn) btn.onclick = () => {
+  const botones = fila.querySelectorAll('button');
+  botones[0].onclick = () => abrirMovimiento(m.fecha, m.id);
+  if (botones[1]) botones[1].onclick = () => {
     C.marcarCuota(data, m.id, prevista ? 'pagado' : 'previsto');
     guardar(false); render();
   };
@@ -1676,7 +1690,7 @@ Object.assign(window, {
   abrirCuentas, abrirPrestamos, descargar, abrirMovimiento, navegar, irAHoy,
   cambiarVista, actualizarFormularioMov, borrarMovimiento, cerrarModal,
   guardarMovimiento, guardarCuenta, editarCuenta, borrarCuenta,
-  guardarPrestamo, editarPrestamo, borrarPrestamo, deshacer,
+  guardarPrestamo, editarPrestamo, borrarPrestamo, deshacer, cerrarToast,
   abrirFichaPrestamo, cambiarRangoGraficas, aplicarTema,
   cambiarFiltroCuenta, abrirVistaPrestamo, seleccionarPrestamo,
   abrirVistaCuenta, seleccionarCuenta

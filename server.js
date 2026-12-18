@@ -70,7 +70,18 @@ function guardarDatos(data) {
   copiaDeSeguridad();
   const temporal = DATA_FILE + '.tmp';
   fs.writeFileSync(temporal, JSON.stringify(data, null, 1), 'utf8');
-  fs.renameSync(temporal, DATA_FILE); // atómico en el mismo sistema de ficheros
+  try {
+    fs.renameSync(temporal, DATA_FILE); // atómico en el mismo sistema de ficheros
+  } catch (err) {
+    // En Docker, data.json suele ser un bind mount de fichero
+    // (./data.json:/app/data.json) y renombrar encima falla con EBUSY.
+    // En ese caso se escribe el contenido directamente sobre el fichero.
+    try {
+      fs.copyFileSync(temporal, DATA_FILE);
+    } finally {
+      try { fs.unlinkSync(temporal); } catch (e) { /* ya no está */ }
+    }
+  }
 }
 
 app.get('/api/health', (req, res) => res.json({ ok: true, app: 'cashcalendar', version: 2 }));
@@ -100,6 +111,10 @@ app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
-app.listen(PORT, '0.0.0.0', () => {
-  console.log('CashCalendar en puerto ' + PORT + ' (datos: ' + DATA_FILE + ')');
-});
+if (require.main === module) {
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log('CashCalendar en puerto ' + PORT + ' (datos: ' + DATA_FILE + ')');
+  });
+}
+
+module.exports = { app, guardarDatos };
